@@ -1,3 +1,4 @@
+# %%
 import pandas as pd
 import snowflake.connector
 from snowflake.connector.pandas_tools import write_pandas
@@ -8,6 +9,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from datetime import datetime
 
+
+# %%
 # ============================================================
 # 1. CONNEXION SNOWFLAKE
 # ============================================================
@@ -21,6 +24,8 @@ conn = snowflake.connector.connect(
     schema="GOLD",
 )
 
+
+# %%
 # ============================================================
 # 2. RÉCUPÉRATION DES DONNÉES (Table GOLD)
 # ============================================================
@@ -28,7 +33,7 @@ conn = snowflake.connector.connect(
 query = """SELECT f.*, d.latitude, d.longitude 
     FROM GOLD.FUSION_AQICN_WEATHER f 
     LEFT JOIN SILVER.DIM_CITY d ON f.city_id = d.city_id
-    WHERE DT_HOUR > DATEADD(month, -6, CURRENT_TIMESTAMP())"""
+    WHERE DT_HOUR > DATEADD(month, -2, CURRENT_TIMESTAMP())"""
 
 df = pd.read_sql(query, conn)
 
@@ -130,6 +135,80 @@ df_final['PRED_DATE'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 # On s'assure que les noms match la table Snowflake (Tout en majuscule)
 df_final.columns = [c.upper() for c in df_final.columns]
 
+# %%
+df_final.columns
+
+# %%
+# ============================================================
+# 5. CALCUL CURRENT HEALTH RISK SCORE
+# ============================================================
+
+# 12H
+
+# 1. La partie AQI (Simple calcul linéaire)
+aqi_component = df_final['PRED_AQI_12H'].fillna(0) * 0.7
+
+# 2. La partie Température (CASE WHEN)
+temp_conditions = [
+    (df_final['PRED_TEMP_12H'] < 5),
+    (df_final['PRED_TEMP_12H'] > 32)
+]
+temp_values = [20, 15] # 20 si < 5, 15 si > 32
+temp_component = np.select(temp_conditions, temp_values, default=0)
+
+# 3. La partie Humidité (CASE WHEN simple)
+hum_conditions = [df_final['PRED_HUM_12H'] > 80]
+hum_values = [10]
+hum_component = np.select(hum_conditions, hum_values, default=0)
+
+# 4. Assemblage du score final
+df_final['CHRS_12H'] = aqi_component + temp_component + hum_component
+
+# 24H
+
+# 1. La partie AQI (Simple calcul linéaire)
+aqi_component = df_final['PRED_AQI_24H'].fillna(0) * 0.7
+
+# 2. La partie Température (CASE WHEN)
+temp_conditions = [
+    (df_final['PRED_TEMP_24H'] < 5),
+    (df_final['PRED_TEMP_24H'] > 32)
+]
+temp_values = [20, 15] # 20 si < 5, 15 si > 32
+temp_component = np.select(temp_conditions, temp_values, default=0)
+
+# 3. La partie Humidité (CASE WHEN simple)
+hum_conditions = [df_final['PRED_HUM_24H'] > 80]
+hum_values = [10]
+hum_component = np.select(hum_conditions, hum_values, default=0)
+
+# 4. Assemblage du score final
+df_final['CHRS_24H'] = aqi_component + temp_component + hum_component
+
+
+# 48H
+
+# 1. La partie AQI (Simple calcul linéaire)
+aqi_component = df_final['PRED_AQI_48H'].fillna(0) * 0.7
+
+# 2. La partie Température (CASE WHEN)
+temp_conditions = [
+    (df_final['PRED_TEMP_48H'] < 5),
+    (df_final['PRED_TEMP_48H'] > 32)
+]
+temp_values = [20, 15] # 20 si < 5, 15 si > 32
+temp_component = np.select(temp_conditions, temp_values, default=0)
+
+# 3. La partie Humidité (CASE WHEN simple)
+hum_conditions = [df_final['PRED_HUM_48H'] > 80]
+hum_values = [10]
+hum_component = np.select(hum_conditions, hum_values, default=0)
+
+# 4. Assemblage du score final
+df_final['CHRS_48H'] = aqi_component + temp_component + hum_component
+
+# %%
+
 # ============================================================
 # 5. SAUVEGARDE VIA WRITE_PANDAS (Plus rapide)
 # ============================================================
@@ -148,3 +227,5 @@ if success:
     print(f"🎉 {nrows} lignes de prédictions insérées avec succès.")
 
 conn.close()
+
+

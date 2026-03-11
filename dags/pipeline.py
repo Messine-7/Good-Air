@@ -224,7 +224,8 @@ with DAG(
     'ml_train_model',
     default_args=default_args,
     description='Réentraînement bimensuel du modèle AQI',
-    schedule_interval=timedelta(days=14), # Toutes les 2 semaines
+    schedule_interval='*/34 * * * *',
+    #schedule_interval=timedelta(days=14), # Toutes les 2 semaines
     start_date=datetime(2024, 1, 1),
     catchup=False,
     tags=['machine_learning', 'snowflake'],

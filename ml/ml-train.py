@@ -1,4 +1,5 @@
 # %%
+# %%
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -22,6 +23,9 @@ from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from snowflake.connector.pandas_tools import write_pandas
 
+
+# %%
+
 # %%
 load_dotenv()
 conn = snowflake.connector.connect(
@@ -33,6 +37,9 @@ conn = snowflake.connector.connect(
     schema='GOLD',
 )
 print('Connexion Snowflake OK')
+
+
+# %%
 
 # %%
 query = """
@@ -63,6 +70,24 @@ df['YEAR']        = df['DT_HOUR'].dt.year
 df = df.replace(-999, np.nan)
 
 # %%
+df_corr  =df [['TEMPERATURE', 'HUMIDITY', 'WIND_SPEED', 'VISIBILITY','IAQI_O3','IAQI_PM10','IAQI_PM25','IAQI_PRESSURE','AQI',]]
+
+corr_matrix = df_corr.corr()
+
+plt.figure(figsize=(8,6))
+sns.heatmap(corr_matrix, annot=True, cmap="coolwarm", fmt=".2f")
+plt.title("Matrice de corrélation AQI")
+plt.show()
+
+
+# %%
+
+# ==========================================
+# 2. DATASET AQI (Prédiction à +12h)
+# Garde : Target (AQI) + TOUS les lags disponibles (12, 24, 48)
+# ==========================================
+
+# %%
 # 1. Découpage pour l'AQI (Base de données complète)
 df_aqi = df[[
     'CITY_ID',
@@ -74,10 +99,7 @@ df_aqi = df[[
     'MONTH', 'DAY_OF_WEEK', 'DAY_OF_YEAR', 'YEAR'
 ]]
 
-# ==========================================
-# 2. DATASET HORAIRE (Prédiction à +12h)
-# Garde : Target (AQI) + TOUS les lags disponibles (12, 24, 48)
-# ==========================================
+
 colonnes_12 = [
     'AQI', # La Target !
     'O3_LAG_12', 'PM10_LAG_12', 'PM25_LAG_12', 'AQI_LAG_12',
@@ -117,11 +139,20 @@ df_aqi_24 = df_aqi_daily.copy()
 # Dataset 48h : On garde UNIQUEMENT les lags 48 (On supprime donc les lags 24)
 df_aqi_48 = df_aqi_daily.drop(columns=['O3_LAG_24', 'PM10_LAG_24', 'PM25_LAG_24', 'AQI_LAG_24'])
 
+
+
+
+# %%
+# ==========================================
+# 2. DATASET TEMPERATURE (Prédiction à +12h)
+# Garde : Target + Lags 12, 24 et 48
+# ==========================================
+
 # %%
 # 1. Découpage pour les variables météorologiques
-df_meto = df.dropna(subset=['TEMPERATURE'])
+df_meteo = df.dropna(subset=['TEMPERATURE'])
 
-df_meteo = df_meto[[
+df_meteo = df_meteo[[
     'RECORD_ID', 'CITY_ID', 'DT_HOUR', 
     'TEMPERATURE', 'HUMIDITY', 'WIND_SPEED', 'VISIBILITY', 
     'TEMP_LAG_12', 'HUM_LAG_12', 'WIND_LAG_12', 'VISIBILITY_LAG_12', 'PRESSURE_LAG_12', 
@@ -131,10 +162,6 @@ df_meteo = df_meto[[
     'MONTH', 'DAY_OF_WEEK', 'DAY_OF_YEAR', 'YEAR'
 ]]
 
-# ==========================================
-# 2. DATASET HORAIRE (Prédiction à +12h)
-# Garde : Target + Lags 12, 24 et 48
-# ==========================================
 colonnes_12 = [
     'TEMPERATURE', 
     'TEMP_LAG_12', 'HUM_LAG_12', 'WIND_LAG_12', 'VISIBILITY_LAG_12', 'PRESSURE_LAG_12',
@@ -170,14 +197,73 @@ df_meteo_48 = df_meteo_daily.drop(columns=[
 ])
 
 # %%
+df_meteo_24.info()
+
+# %%
+# ==========================================
+# 3. DATASET HUMIDITY (Prédiction à +12h)
+# Garde : Target + Lags 12, 24 et 48
+# ==========================================
+
+# %%
+# 1. Découpage pour les variables météorologiques
+df_hum = df.dropna(subset=['HUMIDITY'])
+
+df_hum = df_hum[[
+    'RECORD_ID', 'CITY_ID', 'DT_HOUR', 
+    'TEMPERATURE', 'HUMIDITY', 'WIND_SPEED', 'VISIBILITY', 
+    'TEMP_LAG_12', 'HUM_LAG_12', 'WIND_LAG_12', 'VISIBILITY_LAG_12',  
+    'TEMP_LAG_24', 'HUM_LAG_24', 'WIND_LAG_24', 'VISIBILITY_LAG_24',  
+    'TEMP_LAG_48', 'HUM_LAG_48', 'WIND_LAG_48', 'VISIBILITY_LAG_48',
+    'LATITUDE', 'LONGITUDE', 
+    'MONTH', 'DAY_OF_WEEK', 'DAY_OF_YEAR', 'YEAR'
+]]
+
+colonnes_12 = [
+    'HUMIDITY', 
+    'TEMP_LAG_12', 'HUM_LAG_12', 'WIND_LAG_12', 'VISIBILITY_LAG_12', 
+    'TEMP_LAG_24', 'HUM_LAG_24', 'WIND_LAG_24', 'VISIBILITY_LAG_24', 
+    'TEMP_LAG_48', 'HUM_LAG_48', 'WIND_LAG_48', 'VISIBILITY_LAG_48',
+    'LATITUDE', 'LONGITUDE', 'MONTH', 'DAY_OF_WEEK', 'DAY_OF_YEAR', 'YEAR'
+]
+
+df_hum_12 = df_hum[colonnes_12]
+
+df_hum_12 = df_hum_12.dropna(
+    subset=['TEMP_LAG_12', 'HUM_LAG_12', 'WIND_LAG_12', 'VISIBILITY_LAG_12'], 
+    how='all'
+)
+
+# On supprime la météo actuelle (sauf la TARGET) et les lags 12h (car on vise à 24h min)
+colonnes_a_supprimer_daily = [
+    'CITY_ID', 'WIND_SPEED', 'VISIBILITY', 'TEMPERATURE',
+    'TEMP_LAG_12', 'HUM_LAG_12', 'WIND_LAG_12', 'VISIBILITY_LAG_12'
+]
+
+df_hum_daily = df_hum.drop(columns=colonnes_a_supprimer_daily)
+
+# ==========================================
+# 4. SÉPARATION DES PRÉDICTIONS (+24h et +48h)
+# ==========================================
+
+# Dataset 24h : On garde les lags 24 ET les lags 48 (On ne supprime rien de plus !)
+df_hum_24 = df_hum_daily.copy()
+
+# Dataset 48h : On garde UNIQUEMENT les lags 48 (On supprime donc les lags 24)
+df_hum_48 = df_hum_daily.drop(columns=[
+    'TEMP_LAG_24', 'HUM_LAG_24', 'WIND_LAG_24', 'VISIBILITY_LAG_24'
+])
+
+# %%
 # 1. Définition des modèles (fusionnés en un seul dictionnaire pour la boucle)
+
 ALL_MODELS = {
     'LinearRegression': LinearRegression(),
     'Ridge':            Ridge(alpha=1.0),
     'DecisionTree':     DecisionTreeRegressor(random_state=42),
     'RandomForest':     RandomForestRegressor(n_estimators=300, random_state=42, n_jobs=-1),
     'GradientBoosting': GradientBoostingRegressor(n_estimators=100, learning_rate=0.1, random_state=42)
-}
+    }
 
 # 1. Gestion du répertoire de stockage (Volume Airflow/Docker)
 MODEL_DIR = Path("/app/models")
@@ -193,9 +279,15 @@ configurations = [
         'horizons': [12, 24, 48]
     },
     {
-        'domaine': 'Meteo',
+        'domaine': 'TEMP',
         'target': 'TEMPERATURE', # J'utilise bien TEMPERATURE comme demandé au début
         'dfs': [df_meteo_12, df_meteo_24, df_meteo_48],
+        'horizons': [12, 24, 48]
+    },
+    {
+        'domaine': 'HUM',
+        'target': 'HUMIDITY', # J'utilise bien TEMPERATURE comme demandé au début
+        'dfs': [df_hum_12, df_hum_24, df_hum_48],
         'horizons': [12, 24, 48]
     }
 ]
@@ -286,7 +378,13 @@ for config in configurations:
         if best_model_obj is not None:
             # Construction du nom du fichier : ex aqi_12.joblib ou meteo_24.joblib
             # Si le domaine est 'Meteo', on peut aussi forcer le nom 'temp' si tu préfères
-            prefix = "AQI" if domaine == "AQI" else "TEMP"
+            if domaine == "AQI" :
+                prefix = "AQI" 
+            if domaine == "HUM" :
+                prefix = "HUM"
+            else :
+                prefix = "TEMP"
+            
             file_name = f"{prefix}_{horizon}.joblib"
             model_path = MODEL_DIR / file_name
             
@@ -320,6 +418,7 @@ df_results['run_date'] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 # Affichage des résultats triés
 df_results = df_results.sort_values(by=['domaine', 'horizon_h', 'r2'], ascending=[True, True, False]).reset_index(drop=True)
+
 
 # %%
 # ============================================================
@@ -381,5 +480,8 @@ else:
     print("⚠️ df_results est vide, rien à envoyer.")
 
 conn.close()
+
+
+
 
 
