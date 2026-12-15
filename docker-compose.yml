@@ -91,6 +91,7 @@ services:
 
   airflow:
     image: apache/airflow:2.9.0-python3.8
+    env_file: .env
     container_name: airflow
     depends_on:
       - postgres
@@ -111,6 +112,7 @@ services:
 
   airflow_scheduler:
     image: apache/airflow:2.9.0-python3.8
+    env_file: .env
     container_name: airflow_scheduler
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor

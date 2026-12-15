@@ -1,14 +1,14 @@
-dbt_project:        # <- ce nom doit correspondre à 'name:' dans ton dbt_project.yml
+dbt_project:
   target: dev
   outputs:
     dev:
       type: snowflake
-      account: "ZQQYYBI-EM82872"   # ex: abcd-xy12345
-      user: "LouK"
-      password: "Snowflake_08230!"
-      role: "ACCOUNTADMIN"
-      warehouse: "COMPUTE_WH"
-      database: GOOD_AIR           # ta base brute
-      schema: TRANSFORMED          # schema de sortie dbt
+      account: "{{ env_var('ACOUNT_SNOWFLAKE') }}"
+      user: "{{ env_var('USER_SNOWFLAKE') }}"
+      password: "{{ env_var('PASSWORD_SNOWFLAKE') }}"
+      role: "{{ env_var('ROLE_SNOWFLAKE', 'TRANSFORMER') }}"
+      warehouse: COMPUTE_WH
+      database: GOOD_AIR
+      schema: TRANSFORMED
       threads: 4
       client_session_keep_alive: false

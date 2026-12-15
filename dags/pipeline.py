@@ -55,6 +55,10 @@ with DAG(
         image='ghcr.io/dbt-labs/dbt-snowflake:latest',  # image officielle dbt-snowflake
         container_name='dbt_task_container',
         command='run --project-dir /app/dbt_project --profiles-dir /root/.dbt',
+        environment={
+            k: os.getenv(k, '')
+            for k in ('ACOUNT_SNOWFLAKE', 'USER_SNOWFLAKE', 'PASSWORD_SNOWFLAKE', 'ROLE_SNOWFLAKE')
+        },
         api_version='auto',
         auto_remove=True,
         docker_url='unix://var/run/docker.sock',
