@@ -1,6 +1,6 @@
 # Good Air — pipeline de données qualité de l'air, météo et eau
 
-Projet d'équipe (master data engineering). Pipeline data qui collecte toutes les 30 minutes la qualité de l'air et la météo de 20 grandes villes françaises, ainsi que la qualité de l'eau potable deux fois par mois, les charge dans **Snowflake** et les transforme avec **dbt**. L'orchestration est assurée par **Airflow**, chaque tâche tourne dans son propre conteneur Docker, et **Prometheus + Grafana** surveillent l'ensemble.
+Projet réalisé en équipe. Pipeline data qui collecte toutes les 30 minutes la qualité de l'air et la météo de 20 grandes villes françaises, ainsi que la qualité de l'eau potable deux fois par mois, les charge dans **Snowflake** et les transforme avec **dbt**. L'orchestration est assurée par **Airflow**, chaque tâche tourne dans son propre conteneur Docker, et **Prometheus + Grafana** surveillent l'ensemble.
 
 ```mermaid
 flowchart LR
