@@ -105,7 +105,7 @@ services:
       AIRFLOW__SMTP__SMTP_SSL: 'False'
       AIRFLOW__SMTP__SMTP_USER: 'ml.bim.3d@gmail.com' 
       # Le mot de passe sera lu depuis votre fichier .env local
-      AIRFLOW__SMTP__SMTP_PASSWORD: 'wqgf ykeu lxvc aohj'
+      AIRFLOW__SMTP__SMTP_PASSWORD: ${GMAIL_APP_PASSWORD}
       AIRFLOW__SMTP__SMTP_MAIL_FROM: 'ml.bim.3d@gmail.com'
       AIRFLOW__SMTP__SMTP_CONNECTION_ID:
 
